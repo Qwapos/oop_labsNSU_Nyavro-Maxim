@@ -12,8 +12,6 @@ public:
          const std::vector<ObjectId>& selected) const;
     Vec2 pixelToWorld(sf::Vector2f p) const;
     void drawSelectionBox(sf::RenderTarget& target, sf::Vector2f a, sf::Vector2f b) const;
-private:
-    static constexpr float kCellSize = 32.f;
 };
 
 

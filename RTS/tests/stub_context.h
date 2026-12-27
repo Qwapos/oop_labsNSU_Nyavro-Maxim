@@ -3,6 +3,7 @@
 #include "core/GameObject.h"
 #include "core/WorldContext.h"
 #include "core/CrystalNode.h"
+#include "core/GameMap.h"
 
 class StubContext : public WorldContext
 {
@@ -11,6 +12,8 @@ public:
     void spawn(std::unique_ptr<GameObject>) override {}
     CrystalNode* findCrystal(CrystalId) override { return nullptr; }
     GameObject* find(ObjectId) override { return nullptr; }
+    GameMap map_{10, 10};
+    const GameMap& map() const override { return map_; }
 };
 
 #endif

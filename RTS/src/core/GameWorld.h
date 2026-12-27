@@ -10,12 +10,16 @@
 #include "core/Player.h"
 #include "core/WorldContext.h"
 #include "core/CrystalNode.h"
+#include "core/Building.h"
+#include "core/Fighter.h"
+
+enum class GameResult { Playing, Won, Lost };
 
 class GameWorld : public WorldContext
 {
 public:
     GameWorld(int width, int height);
-    const GameMap& map() const;
+    const GameMap& map() const override;
 
     ObjectId addObject(std::unique_ptr<GameObject> obj);
     void update(float dt);
@@ -28,8 +32,9 @@ public:
     // объект внутри рамки, если его центр внутри (границы включены)
     std::vector<ObjectId> objectsIn(Vec2 a, Vec2 b) const;
 
-    PlayerId addPlayer();
+    PlayerId addPlayer(Player::Color color = Player::Color {255,255,255});
     Player* player(PlayerId id) override;
+    const Player* player(PlayerId id) const;
     void spawn(std::unique_ptr<GameObject> obj) override;
     CrystalId addCrystal(Vec2 position, int amount);   // клетка должна быть проходима
     CrystalNode* findCrystal(CrystalId id) override;
@@ -39,6 +44,17 @@ public:
 
     ObjectId addBase(CellPos topLeft, PlayerId owner);
     bool trainWorker(ObjectId baseId);
+
+    ObjectId addDepot(CellPos topLeft, PlayerId owner);
+    ObjectId addBarracks(CellPos topLeft, PlayerId owner);
+    bool trainFighter(ObjectId barracksId, FighterKind kind);
+    int supplyCap(PlayerId owner) const;
+    int supplyUsed(PlayerId owner) const;
+    bool orderAttack(ObjectId attacker, ObjectId target);
+
+    // Игрок проигрывает, когда потерял все базы, которые у него были.
+    void setHumanPlayer(PlayerId id);
+    GameResult result() const { return result_; }
 private:
     GameMap map_;
     std::vector<std::unique_ptr<GameObject>> objects_;
@@ -48,6 +64,15 @@ private:
     int nextPlayerId_ = 1;
     std::vector<CrystalNode> crystals_;
     int nextCrystalId_ = 1;
+    ObjectId placeBuilding(std::unique_ptr<Building> building);
+    void checkVictory();
+    void autoAttack();
+
+    bool hasLiveBase(PlayerId owner) const;
+
+    std::optional<PlayerId> human_;
+    std::vector<PlayerId> everHadBase_;
+    GameResult result_ = GameResult::Playing;
 };
 
 #endif //RTS_GAMEWORLD_H

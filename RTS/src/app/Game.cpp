@@ -4,27 +4,37 @@
 #include <SFML/Graphics.hpp>
 #include <SFML/System/Clock.hpp>
 #include <SFML/System/Time.hpp>
+#include <memory>
 #include "Game.h"
-#include "core/Unit.h"
 #include "core/Worker.h"
 #include "core/Base.h"
 
 Game::Game() :
-    window_(sf::VideoMode({1280, 720}),
-            "RTS"
-    ),
+    window_(sf::VideoMode({1280, 720}), "RTS"),
     world_(40, 22)
 {
     window_.setFramerateLimit(60);
-    playerId_ = world_.addPlayer();
-    world_.player(playerId_)->addCrystals(10);
+    playerId_ = world_.addPlayer(Player::Color{60, 120, 255});
+    world_.player(playerId_)->addCrystals(20);
     const ObjectId base = world_.addBase({2, 2}, playerId_);
+    world_.addDepot({6, 2}, playerId_);
+    world_.addBarracks({2, 8}, playerId_);
     world_.addCrystal({8.5f, 2.5f}, 50);
     world_.addCrystal({8.5f, 4.5f}, 50);
     world_.addObject(std::make_unique<Worker>(Vec2{2.5f, 4.5f}, playerId_, base));
     world_.addObject(std::make_unique<Worker>(Vec2{3.5f, 4.5f}, playerId_, base));
+    enemyId_ = world_.addPlayer(Player::Color{220, 50, 50});
+    world_.player(enemyId_)->addCrystals(20);
+    const ObjectId enemyBase = world_.addBase({34, 2}, enemyId_);
+    world_.addBarracks({34, 8}, enemyId_);
+    world_.addCrystal({31.5f, 2.5f}, 50);
+    world_.addCrystal({31.5f, 4.5f}, 50);
+    world_.addObject(std::make_unique<Worker>(Vec2{34.5f, 4.5f}, enemyId_, enemyBase));
+    world_.addObject(std::make_unique<Worker>(Vec2{35.5f, 4.5f}, enemyId_, enemyBase));
+    ai_ = std::make_unique<AiController>(enemyId_);
+    world_.setHumanPlayer(playerId_);
+    controller_ = std::make_unique<SelectionController>(world_, renderer_, playerId_);
 }
-
 
 
 void Game::run()
@@ -44,82 +54,48 @@ void Game::processEvents()
         if (event->is<sf::Event::Closed>())
             window_.close();
         else if (const auto* key = event->getIf<sf::Event::KeyPressed>())
-            onKeyPressed(*key);
+        {
+            if (key->code == sf::Keyboard::Key::Escape)
+                window_.close();
+            else
+                controller_->onKeyPressed(key->code);
+        }
         else if (const auto* press = event->getIf<sf::Event::MouseButtonPressed>())
-            onMousePressed(*press);
+            controller_->onMousePressed(press->button, window_.mapPixelToCoords(press->position));
         else if (const auto* release = event->getIf<sf::Event::MouseButtonReleased>())
-            onMouseReleased(*release);
+            controller_->onMouseReleased(release->button, window_.mapPixelToCoords(release->position));
     }
 }
 
-void Game::onKeyPressed(const sf::Event::KeyPressed& key)
-{
-    if (key.code == sf::Keyboard::Key::Escape) { window_.close(); }
-    else if (key.code == sf::Keyboard::Key::W)
-    {
-        for (const ObjectId id : selected_)
-            world_.trainWorker(id);   // для не-баз просто вернёт false
-    }
-}
-void Game::onMousePressed(const sf::Event::MouseButtonPressed& press)
-{
-    if (press.button == sf::Mouse::Button::Left)
-    {
-        dragStart_ = window_.mapPixelToCoords(press.position);
-    }
-    else if (press.button == sf::Mouse::Button::Right)
-    {
-        const Vec2 point = renderer_.pixelToWorld(window_.mapPixelToCoords(press.position));
-        if (const auto crystal = world_.crystalAt(point))
-        {
-            for (const ObjectId id : selected_)
-                world_.orderGather(id, *crystal);
-        }
-        else
-        {
-            for (const ObjectId id : selected_)
-                world_.orderMove(id, point);
-        }
-    }
-}
-void Game::onMouseReleased(const sf::Event::MouseButtonReleased& release)
-{
-    if (release.button == sf::Mouse::Button::Left && dragStart_.has_value())
-    {
-        const Vec2 start = renderer_.pixelToWorld(*dragStart_);
-        const Vec2 end   = renderer_.pixelToWorld(window_.mapPixelToCoords(release.position));
-
-        if (length(end - start) < kDragThreshold)   // обычный клик
-        {
-            selected_.clear();
-            if (const auto id = world_.objectAt(end))
-                selected_.push_back(*id);
-        }
-        else                                        // рамка
-        {
-            selected_ = world_.objectsIn(start, end);
-        }
-        dragStart_.reset();
-    }
-}
-
-
-void Game::update(float dt)
+void Game::update(const float dt)
 {
     world_.update(dt);
-    std::erase_if(selected_, [this](const ObjectId id) { return world_.find(id) == nullptr; });
+    if (world_.result() == GameResult::Playing)
+        ai_->update(dt, world_);
+
+    std::string status;
+    switch (world_.result())
+    {
+    case GameResult::Won:     status = "   VICTORY"; break;
+    case GameResult::Lost:    status = "   DEFEAT";  break;
+    case GameResult::Playing: break;
+    }
+
     if (const Player* p = world_.player(playerId_))
-        window_.setTitle("RTS   crystals: " + std::to_string(p->crystals()));
+    {
+        window_.setTitle("RTS   crystals: " + std::to_string(p->crystals())
+            + "   supply: " + std::to_string(world_.supplyUsed(playerId_))
+            + "/" + std::to_string(world_.supplyCap(playerId_))
+            + status);
+    }
 }
 
 void Game::render()
 {
     window_.clear();
-    renderer_.draw(window_, world_, selected_);
-    if (dragStart_.has_value())
-    {
-        renderer_.drawSelectionBox(window_, *dragStart_,
+    renderer_.draw(window_, world_, controller_->selected());
+    if (const auto start = controller_->dragStart())
+        renderer_.drawSelectionBox(window_, *start,
             window_.mapPixelToCoords(sf::Mouse::getPosition(window_)));
-    }
     window_.display();
 }

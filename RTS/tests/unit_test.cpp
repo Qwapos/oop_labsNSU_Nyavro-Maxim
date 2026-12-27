@@ -98,3 +98,16 @@ TEST(UnitTest, ZeroSpeed)
     EXPECT_FLOAT_EQ(unit.position().y, 0.f);
     EXPECT_FALSE(std::isnan(unit.position().x));
 }
+TEST(UnitTest, MaxHealthEqualsInitialHealth)
+{
+    Unit unit({0.f, 0.f}, 80.f, 1.f);
+    EXPECT_FLOAT_EQ(unit.maxHealth(), 80.f);
+}
+
+TEST(UnitTest, MaxHealthDoesNotChangeAfterDamage)
+{
+    Unit unit({0.f, 0.f}, 80.f, 1.f);
+    unit.takeDamage(30.f);
+    EXPECT_FLOAT_EQ(unit.maxHealth(), 80.f);
+    EXPECT_FLOAT_EQ(unit.health(), 50.f);
+}

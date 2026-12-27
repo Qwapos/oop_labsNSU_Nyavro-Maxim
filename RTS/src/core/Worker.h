@@ -6,8 +6,8 @@
 class Worker : public Unit
 {
 public:
-    // basePoint: временная замена настоящей базе
     Worker(Vec2 pos, PlayerId owner, ObjectId base);
+    Appearance appearance() const override {return Appearance::Worker;};
     void gather(CrystalId crystal);
 private:
     ObjectId base_;

@@ -3,7 +3,7 @@
 #include <cassert>
 
 GameObject::GameObject(Vec2 position, float health, float radius, PlayerId owner)
-    : position_(position), health_(health), radius_(radius), owner_(owner) {}
+    : position_(position), health_(health), radius_(radius), owner_(owner), maxHealth_(health) {}
 
 void GameObject::takeDamage(float damage)
 {

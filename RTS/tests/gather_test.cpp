@@ -4,6 +4,7 @@
 #include "core/Player.h"
 #include "core/Worker.h"
 #include "core/WorldContext.h"
+#include "core/GameMap.h"
 
 class FakeContext : public WorldContext
 {
@@ -14,7 +15,9 @@ public:
     CrystalNode* findCrystal(CrystalId id) override { return id == crystal_.id() ? &crystal_ : nullptr; }
     GameObject* find(ObjectId id) override { return id == ObjectId{7} ? &base_ : nullptr; }
     void spawn(std::unique_ptr<GameObject>) override {}
+    const GameMap& map() const override { return map_; }
 
+    GameMap map_{10, 10};
     CrystalNode crystal_;
     Player player_;
     Base base_{CellPos{-1, -1}, PlayerId{1}};   // центр в (0, 0)

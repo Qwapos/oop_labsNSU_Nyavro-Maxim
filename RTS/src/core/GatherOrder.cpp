@@ -20,9 +20,9 @@ bool GatherOrder::update(Unit& unit, WorldContext& ctx, const float dt)
                 state_ = State::Mining;
                 timer_ = 0.f;
             }
-            else
+            else if (unit.walkTo(crystal->position(), dt, ctx.map()) == WalkResult::NoPath)
             {
-                unit.stepToward(crystal->position(), dt);
+                return true;
             }
             return false;
         }
@@ -50,9 +50,9 @@ bool GatherOrder::update(Unit& unit, WorldContext& ctx, const float dt)
                 carried_ = 0;
                 state_ = State::GoingToCrystal;
             }
-            else
+            else if (unit.walkTo(base->position(), dt, ctx.map()) == WalkResult::NoPath)
             {
-                unit.stepToward(base->position(), dt);
+                return true;   // до базы не дойти
             }
             return false;
         }
